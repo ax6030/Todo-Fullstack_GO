@@ -1,0 +1,58 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+
+  api:
+    build:
+      context: ./backend
+    ports:
+      - "8080:8080"
+    environment:
+      - DB_DSN=todouser:todopass@tcp(db:3306)/tododb?parseTime=true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    image: mariadb:11
+    environment:
+      - MYSQL_HOST=db
+      - MYSQL_USER=todouser
+      - MYSQL_PASSWORD=todopass
+      - MYSQL_DATABASE=tododb
+    volumes:
+      - ./backend/db/migrations:/migrations
+    command: >
+      sh -c "
+        until mysql -h db -u todouser -ptodopass tododb -e 'SELECT 1' 2>/dev/null; do
+          echo 'waiting for db...'; sleep 2;
+        done &&
+        mysql -h db -u todouser -ptodopass tododb < /migrations/001_create_todos.sql &&
+        echo 'migration done'
+      "
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11
+    environment:
+      - MYSQL_ROOT_PASSWORD=rootpass
+      - MYSQL_DATABASE=tododb
+      - MYSQL_USER=todouser
+      - MYSQL_PASSWORD=todopass
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db_data:
