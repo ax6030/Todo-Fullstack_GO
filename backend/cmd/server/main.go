@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	_ "time/tzdata"
 	"time"
 
 	"github.com/ax6030/todo-fullstack/internal/handler"
